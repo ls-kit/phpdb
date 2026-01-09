@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PSearch Test Page</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="/dbp/psearch-api.js"></script>
+  <script src="./dbp/psearch-config.js"></script> <!-- Use centralized config -->
+  <style>
+    body { margin: 0; background: #0b1220; color: #e5e7eb; font-family: system-ui, Segoe UI, Roboto, Arial, sans-serif; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .card { background: #0f172a; border: 1px solid #1f2a44; border-radius: 14px; padding: 12px; margin-top: 12px; }
+    input, textarea { background: #0b1220; border: 1px solid #223152; color: #e5e7eb; border-radius: 10px; padding: 8px 10px; outline: none; width: 100%; }
+    textarea { min-height: 70px; }
+    button { border: 0; border-radius: 11px; padding: 8px 12px; font-weight: 800; cursor: pointer; background: #22c55e; color: #052e16; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .full { grid-column: 1 / -1; }
+    .muted { color: #93a4c7; font-size: 12px; }
+    pre { white-space: pre-wrap; background: #0b1220; border: 1px solid #223152; padding: 10px; border-radius: 12px; color: #cfe1ff; max-height: 220px; overflow: auto; }
+    code { color: #cfe1ff; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h2 style="margin: 0">PSearch Test Page</h2>
+  <div class="muted">
+    This page demonstrates how to use the PSearch API for CRUD operations. Ensure you are logged in via the admin panel.
+  </div>
+
+  <!-- Logout Section -->
+  <div class="card" id="logoutCard" style="display: none;">
+    <h3 style="margin: 0 0 8px 0">Logout</h3>
+    <button onclick="logout()">Logout</button>
+  </div>
+  <!-- Purpose: This section provides a logout button for users who are logged in. -->
+
+  <!-- Login Section -->
+  <div class="card" id="loginCard">
+    <h3 style="margin: 0 0 8px 0">Login</h3>
+    <div class="grid">
+      <div><div class="muted">Email</div><input id="loginEmail" placeholder="admin@local"/></div>
+      <div><div class="muted">Password</div><input id="loginPassword" type="password" placeholder="admin123"/></div>
+      <div class="full"><button onclick="login()">Login</button></div>
+    </div>
+    <pre id="loginOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section allows users to log in using their email and password. -->
+
+  <!-- User Creation Section -->
+  <div class="card">
+    <h3 style="margin: 0 0 8px 0">Create User</h3>
+    <div class="grid">
+      <div><div class="muted">Email *</div><input id="userEmail" placeholder="e.g. user@example.com"/></div>
+      <div><div class="muted">Name *</div><input id="userName" placeholder="Full Name"/></div>
+      <div><div class="muted">Role</div>
+        <select id="userRole">
+          <option value="viewer">Viewer</option>
+          <option value="editor">Editor</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <div><div class="muted">Password</div><input id="userPassword" placeholder="changeme123"/></div>
+      <div class="full"><button onclick="createUser()">Create User</button></div>
+    </div>
+    <pre id="userOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section allows admins to create new users with specific roles. -->
+
+  <!-- List voters -->
+  <div class="card">
+    <h3 style="margin: 0 0 8px 0">List Voters</h3>
+    <button onclick="listVoters()">Load Voters</button>
+    <pre id="listOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section fetches and displays a list of voters from the database. -->
+
+  <!-- Create voter -->
+  <div class="card">
+    <h3 style="margin: 0 0 8px 0">Create Voter</h3>
+    <div class="grid">
+      <div><div class="muted">Ward *</div><input id="createWard" placeholder="e.g. 5"/></div>
+      <div><div class="muted">DOB</div><input id="createDob" type="date"/></div>
+      <div><div class="muted">Mobile</div><input id="createMobile" placeholder="01xxxxxxxxx"/></div>
+      <div><div class="muted">Center</div><input id="createCenter" placeholder="Center name"/></div>
+      <div><div class="muted">Elaka</div><input id="createElaka" placeholder="Elaka"/></div>
+      <div><div class="muted">Voter No</div><input id="createVoterNo" placeholder="Voter number"/></div>
+      <div class="full"><div class="muted">Voter Link</div><input id="createVoterLink" placeholder="https://..."/></div>
+      <div class="full"><div class="muted">Notes</div><textarea id="createNotes" placeholder="Any notes..."></textarea></div>
+      <div class="full"><button onclick="createVoter()">Create Voter</button></div>
+    </div>
+    <pre id="createOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section allows users to create new voter records in the database. -->
+
+  <!-- Update voter -->
+  <div class="card">
+    <h3 style="margin: 0 0 8px 0">Update Voter</h3>
+    <div class="grid">
+      <div><div class="muted">Voter ID *</div><input id="updateId" placeholder="Enter voter ID"/></div>
+      <div><div class="muted">Ward</div><input id="updateWard" placeholder="e.g. 5"/></div>
+      <div><div class="muted">Mobile</div><input id="updateMobile" placeholder="01xxxxxxxxx"/></div>
+      <div class="full"><button onclick="updateVoter()">Update Voter</button></div>
+    </div>
+    <pre id="updateOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section allows users to update existing voter records by providing the voter ID. -->
+
+  <!-- Delete voter -->
+  <div class="card">
+    <h3 style="margin: 0 0 8px 0">Delete Voter</h3>
+    <div class="grid">
+      <div><div class="muted">Voter ID *</div><input id="deleteId" placeholder="Enter voter ID"/></div>
+      <div class="full"><button onclick="deleteVoter()">Delete Voter</button></div>
+    </div>
+    <pre id="deleteOutput">{}</pre>
+  </div>
+  <!-- Purpose: This section allows users to delete voter records by providing the voter ID. -->
+
+</div>
+
+<script>
+  const api = PSearchConfig.api; // Use centralized API instance
+
+  // Login function
+  async function login() {
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+    const response = await PSearchConfig.login(email, password); // Centralized login
+    document.getElementById('loginOutput').textContent = JSON.stringify(response, null, 2);
+    if (response.ok) {
+      alert('Login successful!');
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('logoutCard').style.display = 'block';
+    } else {
+      alert('Login failed: ' + response.error);
+    }
+  }
+
+  // Logout function
+  function logout() {
+    PSearchConfig.logout(); // Centralized logout
+    alert('Logged out successfully!');
+    document.getElementById('loginCard').style.display = 'block';
+    document.getElementById('logoutCard').style.display = 'none';
+  }
+
+  // Check if user is logged in on page load
+  if (PSearchConfig.isLoggedIn()) {
+    document.getElementById('loginCard').style.display = 'none';
+    document.getElementById('logoutCard').style.display = 'block';
+  }
+
+  // Create user function
+  async function createUser() {
+    const data = {
+      email: document.getElementById('userEmail').value,
+      name: document.getElementById('userName').value,
+      role: document.getElementById('userRole').value,
+      password: document.getElementById('userPassword').value,
+    };
+    const response = await api.create('users', data);
+    document.getElementById('userOutput').textContent = JSON.stringify(response, null, 2);
+    if (response.ok) {
+      alert('User created successfully!');
+    } else {
+      alert('Failed to create user: ' + response.error);
+    }
+  }
+
+  // List voters function
+  async function listVoters() {
+    const response = await api.list('voters', { limit: 100 });
+    document.getElementById('listOutput').textContent = JSON.stringify(response, null, 2);
+  }
+
+  // Create voter function
+  async function createVoter() {
+    const data = {
+      ward: document.getElementById('createWard').value,
+      dob: document.getElementById('createDob').value,
+      mobile: document.getElementById('createMobile').value,
+      center: document.getElementById('createCenter').value,
+      elaka: document.getElementById('createElaka').value,
+      voter_no: document.getElementById('createVoterNo').value,
+      voter_link: document.getElementById('createVoterLink').value,
+      notes: document.getElementById('createNotes').value,
+    };
+    const response = await api.create('voters', data);
+    document.getElementById('createOutput').textContent = JSON.stringify(response, null, 2);
+    if (response.ok) {
+      alert('Voter created successfully!');
+    } else {
+      alert('Failed to create voter: ' + response.error);
+    }
+  }
+
+  async function updateVoter() {
+    const id = document.getElementById('updateId').value;
+    const data = {
+      ward: document.getElementById('updateWard').value,
+      mobile: document.getElementById('updateMobile').value,
+    };
+    const r = await api.update('voters', id, data);
+    document.getElementById('updateOutput').textContent = JSON.stringify(r, null, 2);
+  }
+
+  async function deleteVoter() {
+    const id = document.getElementById('deleteId').value;
+    const r = await api.remove('voters', id);
+    document.getElementById('deleteOutput').textContent = JSON.stringify(r, null, 2);
+  }
+</script>
+</body>
+</html>

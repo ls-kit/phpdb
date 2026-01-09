@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PSearch — Alpine Example</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.10/dist/cdn.min.js"></script>
+  <script src="./psearch-client.js"></script>
+  <style>
+    body{font-family:system-ui,Arial;margin:20px;background:#f5f7fb}
+    .card{background:#fff;padding:14px;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:12px}
+    input,button,textarea,select{padding:8px;margin:6px 0;width:100%}
+    pre{background:#0b1220;color:#cfe1ff;padding:10px;border-radius:12px;overflow:auto}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    @media(max-width:900px){.row{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<div class="card" x-data="ui()" x-init="boot()">
+  <h2>PSearch (api.php) — Alpine UI</h2>
+
+  <div class="row">
+    <div class="card">
+      <h3>Login</h3>
+      <input x-model="login.email" placeholder="email">
+      <input x-model="login.password" type="password" placeholder="password">
+      <button @click="doLogin()">Login</button>
+      <button @click="logout()">Logout</button>
+      <div x-text="meText"></div>
+    </div>
+
+    <div class="card" x-show="authed">
+      <h3>Create Record</h3>
+      <input x-model="newRec.title" placeholder="title">
+      <textarea x-model="newRec.details" placeholder="details"></textarea>
+      <input x-model="newRec.tag" placeholder="tag">
+      <button @click="create()">Create</button>
+    </div>
+  </div>
+
+  <div class="card" x-show="authed">
+    <h3>Records</h3>
+    <input x-model="q" @input.debounce.300ms="load()" placeholder="search...">
+    <button @click="load()">Refresh</button>
+    <pre x-text="JSON.stringify(records, null, 2)"></pre>
+  </div>
+</div>
+
+<script>
+function ui(){
+  const api = PSearchClient.create({ apiBase: './api.php' });
+  return {
+    api,
+    authed:false,
+    login:{ email:'admin@local', password:'admin123' },
+    newRec:{ title:'', details:'', tag:'' },
+    q:'',
+    records:[],
+    me:null,
+    get meText(){ return this.me ? `Logged as ${this.me.name} (${this.me.role})` : 'Not logged in'; },
+
+    async boot(){
+      // IMPORTANT: this is what your test.html was missing
+      if(this.api.token){
+        const r = await this.api.me();
+        if(r.ok){ this.me=r.user; this.authed=true; await this.load(); }
+        else { this.api.logout(); }
+      }
+    },
+
+    async doLogin(){
+      const r = await this.api.login(this.login.email, this.login.password);
+      if(!r.ok){ alert(r.error||'Login failed'); return; }
+      this.me = r.user; this.authed=true;
+      await this.load();
+    },
+    logout(){ this.api.logout(); this.me=null; this.authed=false; this.records=[]; },
+    async load(){
+      const r = await this.api.records.list({ q:this.q, limit:100 });
+      if(!r.ok){ alert(r.error||'Load failed'); return; }
+      this.records = r.items || [];
+    },
+    async create(){
+      const r = await this.api.records.create(this.newRec);
+      if(!r.ok){ alert(r.error||'Create failed'); return; }
+      this.newRec={ title:'', details:'', tag:'' };
+      await this.load();
+    }
+  }
+}
+</script>
+</body>
+</html>

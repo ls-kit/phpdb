@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>API Test Interface</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.10/dist/cdn.min.js"></script>
+  <script src="./test-app.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background: #f4f4f9; color: #333; }
+    .container { max-width: 800px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); }
+    .card h2 { margin: 0 0 10px; font-size: 18px; }
+    .card button { padding: 8px 12px; border: none; border-radius: 4px; background: #2563eb; color: #fff; cursor: pointer; }
+    .card button:disabled { background: #ccc; cursor: not-allowed; }
+    .card input, .card textarea, .card select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 4px; }
+    .output { background: #f9f9f9; border: 1px solid #ddd; padding: 10px; border-radius: 4px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<div class="container" x-data="testApp('./api.php')">
+  <div class="card">
+    <h2>Login</h2>
+    <input type="email" placeholder="Email" x-model="login.email">
+    <input type="password" placeholder="Password" x-model="login.password">
+    <button @click="doLogin()" :disabled="busy">Login</button>
+    <div class="output" x-text="lastMessage"></div>
+  </div>
+
+  <div class="card" x-show="authed">
+    <h2>Records</h2>
+    <input type="text" placeholder="Search records..." x-model="q" @input.debounce.250ms="loadRecords()">
+    <button @click="loadRecords()" :disabled="busy">Refresh</button>
+    <div class="output" x-text="JSON.stringify(records, null, 2)"></div>
+  </div>
+
+  <div class="card" x-show="authed">
+    <h2>Create Record</h2>
+    <input type="text" placeholder="Title" x-model="newRecord.title">
+    <textarea placeholder="Details" x-model="newRecord.details"></textarea>
+    <input type="text" placeholder="Tag" x-model="newRecord.tag">
+    <button @click="createRecord()" :disabled="busy">Create</button>
+    <div class="output" x-text="lastMessage"></div>
+  </div>
+
+  <div class="card" x-show="authed && isAdmin">
+    <h2>Create User</h2>
+    <input type="email" placeholder="Email" x-model="newUser.email">
+    <input type="text" placeholder="Name" x-model="newUser.name">
+    <select x-model="newUser.role">
+      <option value="viewer">Viewer</option>
+      <option value="editor">Editor</option>
+      <option value="admin">Admin</option>
+    </select>
+    <input type="password" placeholder="Password" x-model="newUser.password">
+    <button @click="createUser()" :disabled="busy">Create</button>
+    <div class="output" x-text="lastMessage"></div>
+  </div>
+</div>
+</body>
+</html>

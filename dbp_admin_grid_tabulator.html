@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>DBP Admin Grid (Full Control)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tabulator (Excel-like grid) -->
+  <link href="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.0/dist/css/tabulator.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/tabulator-tables@6.3.0/dist/js/tabulator.min.js"></script>
+
+  <!-- Axios (HTTP client) -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+
+<body class="bg-gray-900 text-gray-200 font-sans">
+<div class="max-w-7xl mx-auto p-6">
+  <!-- Header -->
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h1 class="text-xl font-bold">DBP Admin Grid</h1>
+      <p class="text-sm text-gray-400">Manage all database entities in one place. Excel-like grid with full CRUD support.</p>
+    </div>
+    <div class="flex items-center gap-4">
+      <span id="mePill" class="px-3 py-1 text-sm rounded-full bg-gray-800 text-gray-400">Not logged in</span>
+      <button id="btnLoginOpen" class="px-4 py-2 bg-yellow-500 text-black rounded-lg">Login</button>
+      <button id="btnReload" class="px-4 py-2 bg-blue-500 text-white rounded-lg">Reload</button>
+      <button id="btnSave" class="px-4 py-2 bg-green-500 text-black rounded-lg">Save Changes</button>
+      <button id="btnLogout" class="px-4 py-2 bg-red-500 text-white rounded-lg">Logout</button>
+    </div>
+  </div>
+
+  <!-- Tabs and Filter -->
+  <div class="bg-gray-800 p-4 rounded-lg">
+    <div class="flex items-center justify-between mb-4">
+      <div id="entityTabs" class="flex gap-2"></div>
+      <div class="flex items-center gap-4">
+        <input id="q" type="text" placeholder="Quick filter..." class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <span class="text-sm text-gray-400">Tip: Use column header filters</span>
+      </div>
+    </div>
+
+    <!-- Grid -->
+    <div id="grid" class="rounded-lg overflow-hidden"></div>
+  </div>
+
+  <!-- Footer -->
+  <div class="flex items-center justify-between mt-4 text-sm text-gray-400">
+    <span>API: <code id="apiShow" class="text-gray-300"></code></span>
+    <span>Save queue: <span id="queueInfo" class="px-2 py-1 bg-gray-700 rounded-full">0</span></span>
+    <span id="status" class="text-right"></span>
+  </div>
+</div>
+
+<!-- Login Modal -->
+<div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden">
+  <div class="bg-gray-800 p-6 rounded-lg w-full max-w-md">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold">Login</h2>
+      <button id="btnLoginClose" class="text-red-500">X</button>
+    </div>
+    <p class="text-sm text-gray-400 mb-4">Default: <code>admin@local</code> / <code>admin123</code></p>
+    <div class="grid gap-4">
+      <div>
+        <label class="block text-sm text-gray-400">Email</label>
+        <input id="loginEmail" type="email" value="admin@local" class="w-full px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+      </div>
+      <div>
+        <label class="block text-sm text-gray-400">Password</label>
+        <input id="loginPass" type="password" value="admin123" class="w-full px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+      </div>
+      <button id="btnLoginDo" class="w-full px-4 py-2 bg-green-500 text-black rounded-lg">Login</button>
+    </div>
+    <p id="loginMsg" class="mt-4 text-sm text-gray-400"></p>
+  </div>
+</div>
+
+<script>
+/** CONFIG: change this if your API path differs */
+const API_BASE = "./dbp/api.php"; // ✅ expects your 3 core files are in folder dbp/
+document.getElementById("apiShow").textContent = API_BASE;
+
+const tokenKey = "dbp_token::" + API_BASE;
+const getToken = () => localStorage.getItem(tokenKey) || "";
+const setToken = (t) => t ? localStorage.setItem(tokenKey, t) : localStorage.removeItem(tokenKey);
+
+const ax = () => axios.create({
+  headers: {
+    "Content-Type": "application/json",
+    ...(getToken() ? {"X-AUTH-TOKEN": getToken()} : {}),
+  }
+});
+
+async function post(action, payload){
+  try{
+    const res = await ax().post(API_BASE + "?action=" + encodeURIComponent(action), payload || {});
+    return res.data;
+  }catch(e){
+    const d = e?.response?.data || null;
+    console.error("API Error:", e);
+    return { ok:false, error: (d?.error || e.message || "Request failed"), _raw:d };
+  }
+}
+
+let ME = null;
+let activeEntity = null;
+let dirtyQueue = [];
+const queueInfo = document.getElementById("queueInfo");
+const statusEl = document.getElementById("status");
+
+function setStatus(msg, type="text-gray-400"){
+  statusEl.className = type;
+  statusEl.textContent = msg;
+}
+
+function queueUp(item){
+  const key = item.entity + "::" + (item.id ?? "new");
+  const idx = dirtyQueue.findIndex(x => (x.entity+"::"+(x.id??"new")) === key);
+  if(idx >= 0){
+    dirtyQueue[idx].data = {...dirtyQueue[idx].data, ...item.data};
+    dirtyQueue[idx].isNew = dirtyQueue[idx].isNew || item.isNew;
+  }else{
+    dirtyQueue.push(item);
+  }
+  queueInfo.textContent = String(dirtyQueue.length);
+}
+
+function clearQueue(){
+  dirtyQueue = [];
+  queueInfo.textContent = "0";
+}
+
+function can(role){
+  if(!ME) return false;
+  if(role === "admin") return ME.role === "admin";
+  if(role === "write") return ME.role === "admin" || ME.role === "editor";
+  if(role === "read") return true;
+  return false;
+}
+
+function showMe(){
+  const pill = document.getElementById("mePill");
+  if(!ME){ pill.textContent = "Not logged in"; return; }
+  pill.textContent = `${ME.name} — ${ME.email} (${ME.role})`;
+}
+
+async function boot(){
+  setStatus("Checking session...");
+  const r = await post("me", {});
+  if(r.ok){
+    ME = r.user;
+    showMe();
+    setStatus("Session OK", "text-green-400");
+    await loadSchema();
+  }else{
+    ME = null;
+    showMe();
+    setStatus("Not logged in", "text-yellow-400");
+    openLogin();
+  }
+}
+
+async function loadSchema(){
+  const r = await post("schema", {});
+  if(!r.ok){
+    setStatus("Cannot load schema: " + r.error, "text-red-400");
+    return;
+  }
+  const entities = r.entities || [];
+  const tabs = document.getElementById("entityTabs");
+  tabs.innerHTML = entities.map(e => `<button class="tab px-4 py-2 rounded-lg bg-gray-700 text-gray-200" data-entity="${e.key}">${e.label || e.key}</button>`).join("");
+  tabs.querySelectorAll(".tab").forEach(tab => {
+    tab.onclick = () => setEntity(tab.dataset.entity);
+  });
+  if(entities.length > 0){
+    setEntity(entities[0].key);
+  }
+}
+
+async function loadEntity(entityKey) {
+  setStatus(`Loading ${entityKey}...`);
+  const filters = collectFilters(); // Collect dynamic filters
+  const r = await post("crud_list", { entity: entityKey, filters, limit: 500 });
+  if (!r.ok) {
+    setStatus(`Cannot load entity "${entityKey}": ${r.error}`, "text-red-400");
+    return;
+  }
+  buildGrid(entityKey, r.items || []);
+}
+
+function collectFilters() {
+  const filters = {};
+  // Collect filters dynamically from the filter inputs
+  document.querySelectorAll("[data-filter]").forEach((input) => {
+    const field = input.getAttribute("data-filter");
+    const value = input.value.trim();
+    if (value) {
+      if (input.type === "date") {
+        // Handle date range filters
+        const rangeType = input.getAttribute("data-range");
+        if (!filters[field]) filters[field] = {};
+        filters[field][rangeType] = value;
+      } else {
+        // Handle exact match filters
+        filters[field] = value;
+      }
+    }
+  });
+  return filters;
+}
+
+function buildFilters(entityKey) {
+  const filterContainer = document.getElementById("filterContainer");
+  filterContainer.innerHTML = ""; // Clear existing filters
+
+  if (entityKey === "voters") {
+    filterContainer.innerHTML = `
+      <div class="flex gap-4">
+        <input data-filter="ward" placeholder="Ward" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <input data-filter="dob" data-range="from" type="date" placeholder="DOB From" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <input data-filter="dob" data-range="to" type="date" placeholder="DOB To" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <input data-filter="mobile" placeholder="Mobile" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <button onclick="loadEntity('voters')" class="px-4 py-2 bg-blue-500 text-white rounded-lg">Apply Filters</button>
+      </div>
+    `;
+  } else if (entityKey === "users") {
+    filterContainer.innerHTML = `
+      <div class="flex gap-4">
+        <input data-filter="email" placeholder="Email" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <input data-filter="name" placeholder="Name" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+        <select data-filter="role" class="px-4 py-2 bg-gray-700 text-gray-200 rounded-lg">
+          <option value="">All Roles</option>
+          <option value="admin">Admin</option>
+          <option value="editor">Editor</option>
+          <option value="viewer">Viewer</option>
+        </select>
+        <button onclick="loadEntity('users')" class="px-4 py-2 bg-blue-500 text-white rounded-lg">Apply Filters</button>
+      </div>
+    `;
+  }
+}
+
+async function setEntity(entityKey) {
+  activeEntity = entityKey;
+  document.querySelectorAll(".tab").forEach((tab) => {
+    tab.classList.toggle("bg-blue-500", tab.dataset.entity === entityKey);
+    tab.classList.toggle("text-white", tab.dataset.entity === entityKey);
+  });
+  buildFilters(entityKey); // Build filters dynamically
+  await loadEntity(entityKey);
+}
+
+function buildGrid(entityKey, data){
+  const grid = new Tabulator("#grid", {
+    data,
+    layout: "fitDataStretch",
+    reactiveData: false,
+    height: "520px",
+    movableColumns: true,
+    pagination: true,
+    paginationSize: 25,
+    clipboard: true,
+    clipboardPasteAction: "replace",
+    columns: [
+      {title: "ID", field: "id", width: 70, headerFilter: "input"},
+      ...Object.keys(data[0] || {}).filter(k => k !== "id").map(k => ({
+        title: k.charAt(0).toUpperCase() + k.slice(1),
+        field: k,
+        editor: "input",
+        headerFilter: "input"
+      })),
+      {title: "Actions", field: "_actions", width: 140, formatter: actionButtons(entityKey), headerSort: false}
+    ],
+    cellEdited: (cell) => {
+      if(!can("write")) return;
+      const row = cell.getRow().getData();
+      const id = row.id;
+      const field = cell.getField();
+      queueUp({entity: entityKey, id, data: {[field]: cell.getValue()}, isNew: !id});
+      setStatus("Edited → queued (click Save Changes)", "text-yellow-400");
+    }
+  });
+}
+
+function actionButtons(entity){
+  return (cell) => {
+    const row = cell.getRow().getData();
+    const id = row.id;
+    const wrap = document.createElement("div");
+    wrap.className = "flex gap-2";
+
+    const del = document.createElement("button");
+    del.textContent = "Del";
+    del.className = "px-2 py-1 bg-red-500 text-white rounded";
+    del.disabled = !(ME && ME.role === "admin") || !id;
+    del.onclick = async () => {
+      if(!confirm("Delete this row?")) return;
+      const r = await post("crud_delete", {entity, id});
+      if(!r.ok){ setStatus("Delete failed: " + r.error, "text-red-400"); return; }
+      setStatus("Deleted ✅", "text-green-400");
+      await loadEntity(entity);
+    };
+
+    const mark = document.createElement("button");
+    mark.textContent = "Queue";
+    mark.className = "px-2 py-1 bg-blue-500 text-white rounded";
+    mark.disabled = !can("write");
+    mark.onclick = () => {
+      queueUp({entity, id, data: {...row}, isNew: !id});
+      setStatus("Queued row (click Save Changes)", "text-yellow-400");
+    };
+
+    wrap.appendChild(mark);
+    wrap.appendChild(del);
+    return wrap;
+  };
+}
+
+// Add the missing openLogin and closeLogin functions
+function openLogin() {
+  document.getElementById("loginModal").classList.remove("hidden");
+}
+
+function closeLogin() {
+  document.getElementById("loginModal").classList.add("hidden");
+}
+
+document.getElementById("btnLoginOpen").onclick = openLogin;
+document.getElementById("btnLoginClose").onclick = closeLogin;
+
+document.getElementById("btnLoginDo").onclick = async () => {
+  const email = document.getElementById("loginEmail").value.trim();
+  const password = document.getElementById("loginPass").value;
+  const msg = document.getElementById("loginMsg");
+  msg.textContent = "Logging in...";
+  const r = await post("login", {email, password});
+  if(r.ok){
+    setToken(r.token);
+    ME = r.user;
+    showMe();
+    msg.textContent = "Logged in ✅";
+    closeLogin();
+    await loadAll();
+  }else{
+    msg.textContent = "Login failed: " + (r.error || "unknown");
+  }
+};
+
+document.getElementById("btnLogout").onclick = () => {
+  setToken("");
+  ME = null;
+  showMe();
+  clearQueue();
+  setStatus("Logged out", "warn");
+  openLogin();
+};
+
+document.getElementById("btnReload").onclick = async () => {
+  await loadAll();
+};
+
+document.getElementById("btnSave").onclick = async () => {
+  if(!can("write")){
+    setStatus("No write permission", "danger");
+    return;
+  }
+  if(dirtyQueue.length === 0){
+    setStatus("Nothing to save");
+    return;
+  }
+  setStatus("Saving...");
+  // Save in sequence to keep it simple and safe
+  for(const item of [...dirtyQueue]){
+    let r;
+    if(item.isNew){
+      r = await post("crud_create", {entity:item.entity, data:item.data});
+      if(!r.ok){ setStatus(`Create failed (${item.entity}): ${r.error}`, "danger"); return; }
+    }else{
+      r = await post("crud_update", {entity:item.entity, id:item.id, data:item.data});
+      if(!r.ok){ setStatus(`Update failed (${item.entity} #${item.id}): ${r.error}`, "danger"); return; }
+    }
+  }
+  clearQueue();
+  setStatus("Saved ✅", "ok");
+  await loadAll();
+};
+
+document.getElementById("q").addEventListener("input", () => applyQuickFilter());
+
+function applyQuickFilter(){
+  const v = document.getElementById("q").value.trim().toLowerCase();
+  const grid = activeEntity ? gridVoters : gridUsers;
+  if(!grid) return;
+  if(!v){
+    grid.clearFilter(true);
+    return;
+  }
+  grid.setFilter((data) => JSON.stringify(data).toLowerCase().includes(v));
+}
+
+async function loadAll(){
+  if(!getToken()){
+    setStatus("No token — please login", "warn");
+    return;
+  }
+  const me = await post("me",{});
+  if(!me.ok){
+    setStatus("Session invalid — login again", "warn");
+    openLogin();
+    return;
+  }
+  ME = me.user;
+  showMe();
+
+  setStatus("Loading voters...");
+  const voters = await loadEntity("voters");
+  buildVotersGrid(voters);
+
+  setStatus("Loading users...");
+  const users = await loadEntity("users"); // may fail if ENTITIES missing
+  buildUsersGrid(users);
+
+  setStatus("Loaded ✅", "ok");
+}
+
+boot();
+</script>
+
+<div id="filterContainer" class="mb-4"></div> <!-- Dynamic filters will be added here -->
+</body>
+</html>

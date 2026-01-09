@@ -1,0 +1,176 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PSearch — Extended Example</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <script src="./psearch-client.js"></script>
+  <style>
+    body { font-family: system-ui, Arial; margin: 20px; }
+    input, button, textarea, select { padding: 8px; margin: 4px 0; width: 100%; max-width: 520px; }
+    pre { background: #f6f6f6; padding: 10px; border-radius: 10px; max-width: 900px; overflow: auto; }
+    table { border-collapse: collapse; width: 100%; max-width: 900px; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #f2f2f2; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 260px; }
+  </style>
+</head>
+<body>
+  <h2>PSearch (api.php) — Extended Example</h2>
+  <p>This example demonstrates login, user creation, record management, and displaying records in a table.</p>
+
+  <!-- Login Section -->
+  <div class="row">
+    <div>
+      <h3>Login</h3>
+      <input id="email" value="admin@local" placeholder="Email"/>
+      <input id="pass" type="password" value="admin123" placeholder="Password"/>
+      <button id="btnLogin">Login</button>
+      <button id="btnLogout">Logout</button>
+      <div id="me"></div>
+    </div>
+  </div>
+  <script>
+    // Handle login functionality
+    document.getElementById('btnLogin').onclick = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('pass').value;
+      const r = await api.login(email, password);
+      alert(r.ok ? 'Logged in' : (r.error || 'Login failed'));
+      await refreshMe();
+      await loadRecords();
+    };
+
+    // Handle logout functionality
+    document.getElementById('btnLogout').onclick = async () => {
+      api.logout();
+      await refreshMe();
+      document.getElementById('recordsTable').querySelector('tbody').innerHTML = ''; // Clear table
+    };
+
+    // Refresh user information
+    async function refreshMe() {
+      const r = await api.me();
+      document.getElementById('me').textContent = r.ok ? `Logged as ${r.user.name} (${r.user.role})` : 'Not logged in';
+    }
+  </script>
+
+  <!-- Create User Section -->
+  <div class="row">
+    <div>
+      <h3>Create User</h3>
+      <input id="userEmail" placeholder="User Email"/>
+      <input id="userName" placeholder="User Name"/>
+      <select id="userRole">
+        <option value="viewer">Viewer</option>
+        <option value="editor">Editor</option>
+        <option value="admin">Admin</option>
+      </select>
+      <input id="userPassword" placeholder="Password" value="changeme123"/>
+      <button id="btnCreateUser">Create User</button>
+    </div>
+  </div>
+  <script>
+    // Handle user creation functionality
+    document.getElementById('btnCreateUser').onclick = async () => {
+      const user = {
+        email: document.getElementById('userEmail').value,
+        name: document.getElementById('userName').value,
+        role: document.getElementById('userRole').value,
+        password: document.getElementById('userPassword').value,
+      };
+      const r = await api.users.create(user);
+      alert(r.ok ? `User created (ID: ${r.id})` : (r.error || 'Create user failed'));
+    };
+  </script>
+
+  <!-- Create Record Section -->
+  <div class="row">
+    <div>
+      <h3>Create Record</h3>
+      <input id="title" placeholder="Title"/>
+      <textarea id="details" placeholder="Details"></textarea>
+      <input id="tag" placeholder="Tag"/>
+      <button id="btnCreate">Create Record</button>
+    </div>
+  </div>
+  <script>
+    // Handle record creation functionality
+    document.getElementById('btnCreate').onclick = async () => {
+      const record = {
+        title: document.getElementById('title').value,
+        details: document.getElementById('details').value,
+        tag: document.getElementById('tag').value,
+      };
+      const r = await api.records.create(record);
+      alert(r.ok ? 'Record created' : (r.error || 'Create failed'));
+      await loadRecords();
+    };
+  </script>
+
+  <!-- Search and Display Records Section -->
+  <div class="row">
+    <div>
+      <h3>Search Records</h3>
+      <input id="q" placeholder="Search..."/>
+      <button id="btnLoad">Search</button>
+    </div>
+  </div>
+  <h3>Records</h3>
+  <table id="recordsTable">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Title</th>
+        <th>Details</th>
+        <th>Tag</th>
+        <th>Created At</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- Records will be dynamically inserted here -->
+    </tbody>
+  </table>
+  <script>
+    // Handle search functionality
+    document.getElementById('btnLoad').onclick = loadRecords;
+
+    // Load records from the database and display them in the table
+    async function loadRecords() {
+      const query = document.getElementById('q').value;
+      const r = await api.records.list({ q: query, limit: 100 });
+      const tableBody = document.getElementById('recordsTable').querySelector('tbody');
+      tableBody.innerHTML = ''; // Clear existing rows
+
+      if (r.ok && r.items.length > 0) {
+        r.items.forEach(record => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td>${record.id}</td>
+            <td>${record.title}</td>
+            <td>${record.details}</td>
+            <td>${record.tag}</td>
+            <td>${record.created_at}</td>
+          `;
+          tableBody.appendChild(row);
+        });
+      } else {
+        tableBody.innerHTML = '<tr><td colspan="5">No records found</td></tr>';
+      }
+    }
+  </script>
+
+  <script>
+    // Initialize the API client
+    const api = PSearchClient.create({ apiBase: './api.php', tokenKey: 'psearch_token' });
+
+    // Initialize the page on load
+    (async function initialize() {
+      await refreshMe();
+      if (api.token) await loadRecords();
+    })();
+  </script>
+</body>
+</html>

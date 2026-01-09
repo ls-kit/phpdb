@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Test Interface</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .section { margin-bottom: 20px; padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    .section h2 { margin-top: 0; }
+    .output { white-space: pre-wrap; background: #f9f9f9; border: 1px solid #ddd; padding: 10px; border-radius: 5px; margin-top: 10px; }
+    button { padding: 5px 10px; margin-top: 5px; }
+    input, textarea, select { width: 100%; margin-top: 5px; padding: 5px; }
+  </style>
+</head>
+<body>
+  <h1>API Test Interface</h1>
+
+  <!-- Login Section -->
+  <div class="section">
+    <h2>Login</h2>
+    <!-- Input fields for email and password -->
+    <label>Email:</label>
+    <input id="loginEmail" type="email" value="admin@local">
+    <label>Password:</label>
+    <input id="loginPassword" type="password" value="admin123">
+    <button onclick="login()">Login</button>
+    <div class="output" id="loginOutput"></div>
+  </div>
+
+  <!-- Get Current User -->
+  <div class="section">
+    <h2>Get Current User</h2>
+    <!-- Button to fetch current user details -->
+    <button onclick="getCurrentUser()">Get Current User</button>
+    <div class="output" id="currentUserOutput"></div>
+  </div>
+
+  <!-- Create User -->
+  <div class="section">
+    <h2>Create User</h2>
+    <!-- Form to create a new user -->
+    <label>Email:</label>
+    <input id="createUserEmail" type="email" placeholder="newuser@local">
+    <label>Name:</label>
+    <input id="createUserName" type="text" placeholder="New User">
+    <label>Role:</label>
+    <select id="createUserRole">
+      <option value="viewer">Viewer</option>
+      <option value="editor">Editor</option>
+      <option value="admin">Admin</option>
+    </select>
+    <label>Password:</label>
+    <input id="createUserPassword" type="password" value="changeme123">
+    <button onclick="createUser()">Create User</button>
+    <div class="output" id="createUserOutput"></div>
+  </div>
+
+  <!-- List Users -->
+  <div class="section">
+    <h2>List Users</h2>
+    <!-- Button to fetch the list of users -->
+    <button onclick="listUsers()">List Users</button>
+    <div class="output" id="listUsersOutput"></div>
+  </div>
+
+  <!-- Create Record -->
+  <div class="section">
+    <h2>Create Record</h2>
+    <!-- Form to create a new record -->
+    <label>Title:</label>
+    <input id="createRecordTitle" type="text" placeholder="Record Title">
+    <label>Details:</label>
+    <textarea id="createRecordDetails" placeholder="Record Details"></textarea>
+    <label>Tag:</label>
+    <input id="createRecordTag" type="text" placeholder="Tag">
+    <button onclick="createRecord()">Create Record</button>
+    <div class="output" id="createRecordOutput"></div>
+  </div>
+
+  <!-- List Records -->
+  <div class="section">
+    <h2>List Records</h2>
+    <!-- Input field for search query -->
+    <label>Search Query:</label>
+    <input id="listRecordsQuery" type="text" placeholder="Search...">
+    <button onclick="listRecords()">List Records</button>
+    <div class="output" id="listRecordsOutput"></div>
+  </div>
+
+  <script>
+    const API_URL = './api.php'; // API endpoint
+    const storageKey = 'test_api_token'; // Key for storing the token in localStorage
+
+    // Retrieve the token from localStorage
+    let authToken = localStorage.getItem(storageKey) || '';
+
+    // Function to save the token to localStorage
+    function setToken(token) {
+      authToken = token;
+      localStorage.setItem(storageKey, token);
+    }
+
+    // Function to clear the token from localStorage
+    function clearToken() {
+      authToken = '';
+      localStorage.removeItem(storageKey);
+    }
+
+    // Function to make API requests
+    async function apiRequest(action, body = {}) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (authToken) headers['X-AUTH-TOKEN'] = authToken;
+
+      const response = await fetch(`${API_URL}?action=${action}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+      return response.json();
+    }
+
+    // Login function
+    async function login() {
+      const email = document.getElementById('loginEmail').value;
+      const password = document.getElementById('loginPassword').value;
+      const result = await apiRequest('login', { email, password });
+      document.getElementById('loginOutput').textContent = JSON.stringify(result, null, 2);
+      if (result.ok) setToken(result.token); // Save token on successful login
+    }
+
+    // Fetch current user details
+    async function getCurrentUser() {
+      const result = await apiRequest('me');
+      document.getElementById('currentUserOutput').textContent = JSON.stringify(result, null, 2);
+    }
+
+    // Create a new user
+    async function createUser() {
+      const email = document.getElementById('createUserEmail').value;
+      const name = document.getElementById('createUserName').value;
+      const role = document.getElementById('createUserRole').value;
+      const password = document.getElementById('createUserPassword').value;
+      const result = await apiRequest('user_create', { email, name, role, password });
+      document.getElementById('createUserOutput').textContent = JSON.stringify(result, null, 2);
+    }
+
+    // List all users
+    async function listUsers() {
+      const result = await apiRequest('user_list');
+      document.getElementById('listUsersOutput').textContent = JSON.stringify(result, null, 2);
+    }
+
+    // Create a new record
+    async function createRecord() {
+      const title = document.getElementById('createRecordTitle').value;
+      const details = document.getElementById('createRecordDetails').value;
+      const tag = document.getElementById('createRecordTag').value;
+      const result = await apiRequest('records_create', { title, details, tag });
+      document.getElementById('createRecordOutput').textContent = JSON.stringify(result, null, 2);
+    }
+
+    // List all records
+    async function listRecords() {
+      const query = document.getElementById('listRecordsQuery').value;
+      const result = await apiRequest('records_list', { q: query });
+      document.getElementById('listRecordsOutput').textContent = JSON.stringify(result, null, 2);
+    }
+
+    // Automatically check if the user is logged in on page load
+    async function checkLogin() {
+      if (authToken) {
+        const result = await apiRequest('me');
+        if (result.ok) {
+          document.getElementById('currentUserOutput').textContent = JSON.stringify(result, null, 2);
+        } else {
+          clearToken(); // Clear token if it's invalid
+        }
+      }
+    }
+
+    // Run the login check on page load
+    checkLogin();
+  </script>
+</body>
+</html>

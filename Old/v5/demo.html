@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PSearch Admin Component Demo</title>
+
+  <!-- Axios is required -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <!-- PSearch API Utility -->
+  <script src="./psearch-api.js"></script>
+  <!-- Reusable component (local file) -->
+  <script src="./psearch-admin-component.js"></script>
+</head>
+<body style="margin:0;background:#0b1220">
+  <!-- Admin Panel -->
+  <psearch-admin api="./api.php" title="My Project Admin"></psearch-admin>
+
+  <hr style="margin: 20px 0; border-color: #223152;" />
+
+  <!-- Example: External Form -->
+  <div style="padding: 16px; background: #0f172a; color: #e5e7eb; border-radius: 12px; max-width: 600px; margin: 0 auto;">
+    <h2>Create Record (External Form)</h2>
+    <form id="externalForm">
+      <label>
+        Title:
+        <input type="text" id="extTitle" style="width: 100%; margin-bottom: 8px;" />
+      </label>
+      <label>
+        Details:
+        <textarea id="extDetails" style="width: 100%; margin-bottom: 8px;"></textarea>
+      </label>
+      <label>
+        Tag:
+        <input type="text" id="extTag" style="width: 100%; margin-bottom: 8px;" />
+      </label>
+      <button type="submit" style="background: #22c55e; color: #052e16; padding: 8px 12px; border: none; border-radius: 8px; font-weight: bold;">
+        Create Record
+      </button>
+    </form>
+    <div id="extStatus" style="margin-top: 12px; color: #93c5fd;"></div>
+  </div>
+
+  <script>
+    // Example: Using PSearchAPI in an external form
+    const form = document.getElementById('externalForm');
+    const status = document.getElementById('extStatus');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const title = document.getElementById('extTitle').value.trim();
+      const details = document.getElementById('extDetails').value.trim();
+      const tag = document.getElementById('extTag').value.trim();
+
+      if (!title) {
+        status.textContent = 'Title is required!';
+        return;
+      }
+
+      const result = await PSearchAPI.createRecord(title, details, tag);
+      if (result.ok) {
+        status.textContent = 'Record created successfully!';
+        form.reset();
+      } else {
+        status.textContent = `Error: ${result.error}`;
+      }
+    });
+  </script>
+
+  <script>
+    const adminComponent = document.querySelector('psearch-admin');
+
+    // Listen to custom events
+    adminComponent.addEventListener('login-success', (e) => {
+      console.log('User logged in:', e.detail.user);
+    });
+
+    adminComponent.addEventListener('login-failed', (e) => {
+      console.error('Login failed:', e.detail.error);
+    });
+  </script>
+</body>
+</html>

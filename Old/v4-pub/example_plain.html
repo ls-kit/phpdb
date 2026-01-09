@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PSearch — Plain JS Example</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios@1.6.8/dist/axios.min.js"></script>
+  <script src="./psearch-client.js"></script>
+  <style>
+    body{font-family:system-ui,Arial;margin:20px}
+    input,button,textarea{padding:8px;margin:4px 0;width:100%;max-width:520px}
+    pre{background:#f6f6f6;padding:10px;border-radius:10px;max-width:900px;overflow:auto}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .row > div{flex:1;min-width:260px}
+  </style>
+</head>
+<body>
+  <h2>PSearch (api.php) — Plain JS</h2>
+  <p>This example keeps login after reload (token saved in localStorage).</p>
+
+  <div class="row">
+    <div>
+      <h3>Login</h3>
+      <input id="email" value="admin@local" placeholder="email"/>
+      <input id="pass" type="password" value="admin123" placeholder="password"/>
+      <button id="btnLogin">Login</button>
+      <button id="btnLogout">Logout</button>
+      <div id="me"></div>
+    </div>
+
+    <div>
+      <h3>Create Record</h3>
+      <input id="title" placeholder="title"/>
+      <textarea id="details" placeholder="details"></textarea>
+      <input id="tag" placeholder="tag"/>
+      <button id="btnCreate">Create</button>
+    </div>
+  </div>
+
+  <h3>Records</h3>
+  <input id="q" placeholder="search..." />
+  <button id="btnLoad">Load</button>
+  <pre id="out">...</pre>
+
+<script>
+const api = PSearchClient.create({ apiBase: './api.php', tokenKey: 'psearch_token' });
+
+async function refreshMe(){
+  const r = await api.me();
+  document.getElementById('me').textContent = r.ok ? `Logged as ${r.user.name} (${r.user.role})` : 'Not logged in';
+}
+async function load(){
+  const r = await api.records.list({ q: document.getElementById('q').value, limit: 100 });
+  document.getElementById('out').textContent = JSON.stringify(r, null, 2);
+}
+
+document.getElementById('btnLogin').onclick = async ()=>{
+  const r = await api.login(document.getElementById('email').value, document.getElementById('pass').value);
+  alert(r.ok ? 'Logged in' : (r.error || 'Login failed'));
+  await refreshMe(); await load();
+};
+document.getElementById('btnLogout').onclick = async ()=>{
+  api.logout();
+  await refreshMe();
+  document.getElementById('out').textContent = 'Logged out';
+};
+document.getElementById('btnLoad').onclick = load;
+document.getElementById('btnCreate').onclick = async ()=>{
+  const rec = { title: title.value, details: details.value, tag: tag.value };
+  const r = await api.records.create(rec);
+  alert(r.ok ? 'Created' : (r.error || 'Create failed'));
+  await load();
+};
+
+(async function boot(){
+  // Keep login after reload:
+  await refreshMe();
+  if(api.token) await load();
+})();
+</script>
+</body>
+</html>

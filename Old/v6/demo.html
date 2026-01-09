@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PSearch — Plug & Play Demo</title>
+
+  <!-- 1) Axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+  <!-- 2) Tiny API client (reusable in any project) -->
+  <script src="./psearch-api.js"></script>
+
+  <!-- 3) Reusable Admin Component (optional, but very helpful) -->
+  <script src="./psearch-admin-component.js"></script>
+
+  <style>
+    body{margin:0;background:#0b1220;color:#e5e7eb;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+    .section{max-width:1100px;margin:0 auto;padding:16px}
+    .panel{background:#0f172a;border:1px solid #223152;border-radius:14px;padding:14px}
+    input,textarea{width:100%;box-sizing:border-box;background:#0b1220;border:1px solid #223152;color:#e5e7eb;border-radius:10px;padding:10px;outline:none}
+    textarea{min-height:80px;resize:vertical}
+    button{border:0;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer}
+    .btn{background:#2563eb;color:#fff}.btn2{background:#22c55e;color:#052e16}.btn4{background:#ef4444;color:#2a0b0b}
+    .muted{color:#93a4c7;font-size:12px}
+    table{width:100%;border-collapse:separate;border-spacing:0;background:#0b1220;border:1px solid #223152;border-radius:12px;overflow:hidden}
+    th{background:#0e1a36;color:#cfe1ff;text-align:left;font-size:12px;padding:10px;border-bottom:1px solid #223152;white-space:nowrap}
+    td{padding:10px;border-bottom:1px solid #1d2a49;vertical-align:top}
+    tr:last-child td{border-bottom:0}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    @media(max-width:900px){.row{grid-template-columns:1fr}}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;border:1px solid #223152;background:#0b1220;font-size:12px;color:#93a4c7}
+  </style>
+</head>
+<body>
+
+<!-- ADMIN PANEL (drop-in) -->
+<psearch-admin api="./api.php" title="PSearch Admin (Reusable Component)"></psearch-admin>
+
+<div class="section">
+  <div class="panel">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <div>
+        <b>How this works (simple)</b>
+        <div class="muted">
+          Your other projects (forms/search pages) call <span class="pill">PSearch.create(...)</span> to save/load data.  
+          Admin panel manages the same data (CRUD) from one place.
+        </div>
+      </div>
+      <div class="muted">
+        If you don't see data: open <span class="pill">api.php?action=init</span> once.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXAMPLE 1: ANY PROJECT FORM (Save) -->
+<div class="section">
+  <div class="panel">
+    <b>Example A — External Form (Save to DB)</b>
+    <div class="muted">This could be inside any website/app page. After admin login, token is reused automatically.</div>
+    <div style="height:10px"></div>
+
+    <div class="row">
+      <div>
+        <div class="muted">Title</div>
+        <input id="a_title" placeholder="e.g. Complaint / Lead / Feedback"/>
+      </div>
+      <div>
+        <div class="muted">Tag</div>
+        <input id="a_tag" placeholder="e.g. voter_search / website / ward-5"/>
+      </div>
+    </div>
+
+    <div style="height:10px"></div>
+    <div class="muted">Details</div>
+    <textarea id="a_details" placeholder="Write details..."></textarea>
+
+    <div style="height:10px"></div>
+    <button class="btn2" id="a_save">Save</button>
+    <span class="muted" id="a_status" style="margin-left:10px"></span>
+  </div>
+</div>
+
+<!-- EXAMPLE 2: SEARCH + UPDATE + DELETE -->
+<div class="section">
+  <div class="panel">
+    <b>Example B — Search + Update + Delete (from any JS project)</b>
+    <div class="muted">This section shows all CRUD operations using the tiny client.</div>
+    <div style="height:10px"></div>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="b_q" placeholder="Search text..." style="max-width:320px"/>
+      <button class="btn" id="b_search">Search</button>
+      <button class="btn" id="b_reload">Reload latest</button>
+      <button class="btn4" id="b_logout">Logout token</button>
+      <span class="muted" id="b_status"></span>
+    </div>
+
+    <div style="height:12px"></div>
+    <table>
+      <thead><tr><th>ID</th><th>Title</th><th>Details</th><th>Tag</th><th>Actions</th></tr></thead>
+      <tbody id="b_rows"><tr><td colspan="5" class="muted">Load something...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  // Plug & Play client (use anywhere)
+  const api = PSearch.create({ apiBase: './api.php' });
+
+  // ---------- Example A (Create) ----------
+  document.getElementById('a_save').addEventListener('click', async () => {
+    const title = document.getElementById('a_title').value.trim();
+    const details = document.getElementById('a_details').value.trim();
+    const tag = document.getElementById('a_tag').value.trim();
+    const status = document.getElementById('a_status');
+
+    if(!title){ status.textContent='Title required'; return; }
+
+    const r = await api.records.create({ title, details, tag });
+    status.textContent = r.ok ? ('Saved ✅ id='+r.id) : ('Error: '+(r.error||'failed'));
+  });
+
+  // ---------- Example B (List / Update / Delete) ----------
+  const rowsEl = document.getElementById('b_rows');
+  const statusEl = document.getElementById('b_status');
+
+  function esc(s){ return String(s ?? '').replace(/[&<>"']/g, m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m])); }
+
+  async function loadList(q=''){
+    const r = await api.records.list({ q, limit: 50 });
+    if(!r.ok){
+      statusEl.textContent = 'Error: ' + (r.error||'failed') + ' (login first in admin)';
+      rowsEl.innerHTML = `<tr><td colspan="5" class="muted">No data</td></tr>`;
+      return;
+    }
+    statusEl.textContent = `Loaded ${r.items.length}`;
+    rowsEl.innerHTML = (r.items||[]).map(it=>`
+      <tr data-id="${esc(it.id)}">
+        <td>${esc(it.id)}</td>
+        <td><input value="${esc(it.title||'')}" data-f="title"></td>
+        <td><textarea data-f="details">${esc(it.details||'')}</textarea></td>
+        <td><input value="${esc(it.tag||'')}" data-f="tag"></td>
+        <td style="white-space:nowrap">
+          <button class="btn" data-act="save">Save</button>
+          <button class="btn4" data-act="del">Delete</button>
+        </td>
+      </tr>
+    `).join('') || `<tr><td colspan="5" class="muted">No results</td></tr>`;
+  }
+
+  document.getElementById('b_search').addEventListener('click', () => loadList(document.getElementById('b_q').value.trim()));
+  document.getElementById('b_reload').addEventListener('click', () => loadList(''));
+  document.getElementById('b_logout').addEventListener('click', async () => { await api.logout(); statusEl.textContent='Token cleared'; });
+
+  rowsEl.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-act]');
+    if(!btn) return;
+    const tr = btn.closest('tr[data-id]');
+    const id = parseInt(tr.getAttribute('data-id'),10);
+    const act = btn.getAttribute('data-act');
+
+    if(act === 'save'){
+      const title = tr.querySelector('[data-f="title"]').value;
+      const details = tr.querySelector('[data-f="details"]').value;
+      const tag = tr.querySelector('[data-f="tag"]').value;
+      const r = await api.records.update({ id, title, details, tag });
+      statusEl.textContent = r.ok ? ('Saved ✅ id='+id) : ('Error: '+(r.error||'failed'));
+    }
+
+    if(act === 'del'){
+      if(!confirm('Delete record '+id+'?')) return;
+      const r = await api.records.delete({ id });
+      statusEl.textContent = r.ok ? ('Deleted ✅ id='+id) : ('Error: '+(r.error||'failed'));
+      if(r.ok) loadList(document.getElementById('b_q').value.trim());
+    }
+  });
+
+  // auto-restore (if already logged in before)
+  (async () => {
+    const me = await api.me();
+    if(me.ok) loadList('');
+  })();
+
+  // listen to admin events (optional)
+  document.addEventListener('login-success', () => loadList(''));
+  document.addEventListener('record-created', () => loadList(document.getElementById('b_q').value.trim()));
+  document.addEventListener('record-deleted', () => loadList(document.getElementById('b_q').value.trim()));
+</script>
+
+</body>
+</html>

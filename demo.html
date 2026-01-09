@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>PSearch Generic CRUD Demo</title>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script src="./psearch-api.js"></script>
+  <script src="./psearch-admin.js"></script>
+  <style>
+    body{margin:0;background:#0b1220;color:#e5e7eb;font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+    .wrap{max-width:1200px;margin:0 auto;padding:16px}
+    .card{background:#0f172a;border:1px solid #1f2a44;border-radius:14px;padding:12px;margin-top:12px}
+    input,textarea{background:#0b1220;border:1px solid #223152;color:#e5e7eb;border-radius:10px;padding:8px 10px;outline:none;width:100%}
+    textarea{min-height:70px}
+    button{border:0;border-radius:11px;padding:8px 12px;font-weight:800;cursor:pointer;background:#22c55e;color:#052e16}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .full{grid-column:1/-1}
+    .muted{color:#93a4c7;font-size:12px}
+    pre{white-space:pre-wrap;background:#0b1220;border:1px solid #223152;padding:10px;border-radius:12px;color:#cfe1ff;max-height:220px;overflow:auto}
+    code{color:#cfe1ff}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h2 style="margin:0">PSearch Generic CRUD — Demo</h2>
+  <div class="muted">
+    First time run: <code>api.php?action=init</code> • Login admin: <code>admin@local</code> / <code>admin123</code>
+  </div>
+
+  <!-- Admin panel -->
+  <psearch-admin api="/dbp/api.php" title="Admin Panel"></psearch-admin>
+
+  <!-- External project form example -->
+  <div class="card">
+    <h3 style="margin:0 0 8px 0">External Form Example (Voters)</h3>
+    <div class="muted">এই অংশটা কপি করে অন্য যেকোনো HTML/JS প্রজেক্টে বসালেই ডাটা সেভ হবে। (Admin panel এ login করলে token browser এ থাকে)</div>
+
+    <div class="grid" style="margin-top:10px">
+      <div><div class="muted">Ward *</div><input id="ward" placeholder="e.g. 5"/></div>
+      <div><div class="muted">DOB</div><input id="dob" type="date"/></div>
+      <div><div class="muted">Mobile</div><input id="mobile" placeholder="01xxxxxxxxx"/></div>
+      <div><div class="muted">Center</div><input id="center" placeholder="Center name"/></div>
+      <div><div class="muted">Elaka</div><input id="elaka" placeholder="Elaka"/></div>
+      <div><div class="muted">Voter No</div><input id="voter_no" placeholder="Voter number"/></div>
+      <div class="full"><div class="muted">Voter Link</div><input id="voter_link" placeholder="https://..."/></div>
+      <div class="full"><div class="muted">Notes</div><textarea id="notes" placeholder="Any notes..."></textarea></div>
+      <div class="full"><button onclick="saveVoter()">Save Voter</button></div>
+    </div>
+
+    <div class="muted" style="margin-top:8px">Client usage: <code>api.create('voters', data)</code></div>
+    <pre id="out">{}</pre>
+  </div>
+</div>
+
+<script>
+  const api = PSearch.create({ apiBase: './api.php' });
+
+  async function saveVoter(){
+    const data = {
+      ward: ward.value,
+      dob: dob.value,
+      mobile: mobile.value,
+      center: center.value,
+      elaka: elaka.value,
+      voter_no: voter_no.value,
+      voter_link: voter_link.value,
+      notes: notes.value,
+    };
+    const r = await api.create('voters', data);
+    out.textContent = JSON.stringify(r, null, 2);
+    if(r.ok){
+      ['ward','dob','mobile','center','elaka','voter_no','voter_link','notes'].forEach(id=>document.getElementById(id).value='');
+    }
+  }
+</script>
+</body>
+</html>

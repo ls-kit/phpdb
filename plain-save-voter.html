@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Save Voter (No JS)</title>
+</head>
+<body>
+
+<h2>Save Voter (Simple Form)</h2>
+
+<!--
+IMPORTANT:
+- You must be logged in already (via admin panel once)
+- Token is stored in browser automatically
+-->
+
+<form method="POST" action="/dbp/api.php?action=crud_create">
+  <!-- REQUIRED: entity name -->
+  <input type="hidden" name="entity" value="voters">
+
+  <label>Ward *</label><br>
+  <input name="data[ward]" required><br><br>
+
+  <label>Date of Birth</label><br>
+  <input type="date" name="data[dob]"><br><br>
+
+  <label>Mobile</label><br>
+  <input name="data[mobile]"><br><br>
+
+  <label>Center</label><br>
+  <input name="data[center]"><br><br>
+
+  <label>Elaka</label><br>
+  <input name="data[elaka]"><br><br>
+
+  <label>Voter No</label><br>
+  <input name="data[voter_no]"><br><br>
+
+  <label>Voter Link</label><br>
+  <input name="data[voter_link]"><br><br>
+
+  <label>Notes</label><br>
+  <textarea name="data[notes]"></textarea><br><br>
+
+  <button type="submit">Save Voter</button>
+</form>
+
+<p>
+After submit, raw JSON response will be shown.<br>
+Admin can manage data from Admin Panel.
+</p>
+
+</body>
+</html>
